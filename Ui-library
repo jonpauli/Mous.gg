@@ -1,0 +1,3274 @@
+--[[
+    Project Delta UI v1.0.0
+    CS:GO-style cheat menu UI library for Roblox.
+    Bundled single-file build — generated from src/ by build.js. Do not hand-edit; edit src/ and run: node build.js
+
+    Usage (executor):
+        local UI = loadstring(readfile("ProjectDeltaUI.lua"))()
+        local Win = UI.new({ Title = "PROJECT DELTA", Subtitle = "// CONFIG" })
+]]
+local __modules = {}
+local __cache = {}
+
+local function __require(name)
+    local cached = __cache[name]
+    if cached ~= nil then
+        return cached
+    end
+    local factory = __modules[name]
+    if factory == nil then
+        error("Project Delta UI: missing module '" .. tostring(name) .. "'", 2)
+    end
+    local result = factory()
+    __cache[name] = result
+    return result
+end
+
+__modules["Theme"] = function()
+return {
+    Name = "Project Delta",
+    Version = "1.0.0",
+    Palette = {
+        Base = Color3.fromRGB(14, 16, 20),
+        TitleBar = Color3.fromRGB(19, 22, 28),
+        TabBar = Color3.fromRGB(16, 19, 24),
+        Panel = Color3.fromRGB(20, 23, 29),
+        PanelHeader = Color3.fromRGB(24, 28, 35),
+        Control = Color3.fromRGB(28, 33, 41),
+        ControlHover = Color3.fromRGB(37, 44, 55),
+        Track = Color3.fromRGB(36, 43, 54),
+        Border = Color3.fromRGB(45, 52, 64),
+        BorderLight = Color3.fromRGB(66, 75, 91),
+        Accent = Color3.fromRGB(255, 158, 43),
+        AccentHover = Color3.fromRGB(255, 178, 87),
+        AccentDim = Color3.fromRGB(122, 75, 22),
+        AccentText = Color3.fromRGB(18, 18, 20),
+        Text = Color3.fromRGB(224, 229, 237),
+        TextDim = Color3.fromRGB(140, 149, 165),
+        TextMuted = Color3.fromRGB(92, 101, 117),
+        Danger = Color3.fromRGB(255, 84, 84),
+        DangerDim = Color3.fromRGB(112, 38, 38),
+        Success = Color3.fromRGB(84, 212, 136),
+        Info = Color3.fromRGB(84, 160, 255),
+        Warning = Color3.fromRGB(255, 196, 61),
+        Shadow = Color3.fromRGB(0, 0, 0),
+    },
+    Fonts = {
+        Title = Enum.Font.GothamBold,
+        Header = Enum.Font.GothamBold,
+        Label = Enum.Font.GothamMedium,
+        Body = Enum.Font.Gotham,
+        Mono = Enum.Font.Code,
+    },
+    Sizes = {
+        WindowWidth = 620,
+        WindowHeight = 480,
+        TitleBarHeight = 34,
+        TabBarHeight = 36,
+        StatusBarHeight = 24,
+        SectionHeaderHeight = 28,
+        SectionPadding = 10,
+        RowHeight = 28,
+        SliderHeight = 42,
+        LabelHeight = 22,
+        CornerRadius = 4,
+    },
+}
+end
+
+__modules["Core"] = function()
+local Theme = __require("Theme")
+
+local Core = {}
+
+local activePopupCloser = nil
+
+local function isScreenGui(instance)
+    if instance == nil then
+        return false
+    end
+    local ok, result = pcall(function()
+        return instance:IsA("ScreenGui")
+    end)
+    if ok and result then
+        return true
+    end
+    return instance.ClassName == "ScreenGui"
+end
+
+local function findScreenGui(anchor)
+    local current = anchor
+    while current ~= nil do
+        if isScreenGui(current) then
+            return current
+        end
+        current = current.Parent
+    end
+    return nil
+end
+
+local function clamp(value, minimum, maximum)
+    if value < minimum then
+        return minimum
+    end
+    if value > maximum then
+        return maximum
+    end
+    return value
+end
+
+local function toChannel(value)
+    local channel = math.floor(value * 255 + 0.5)
+    if channel < 0 then
+        channel = 0
+    elseif channel > 255 then
+        channel = 255
+    end
+    return channel
+end
+
+function Core.Create(className, properties, children)
+    local instance = Instance.new(className)
+    local parent = nil
+
+    if type(properties) == "table" then
+        for key, value in pairs(properties) do
+            if key == "Parent" then
+                parent = value
+            elseif value ~= nil then
+                instance[key] = value
+            end
+        end
+    end
+
+    if parent ~= nil then
+        instance.Parent = parent
+    end
+
+    if type(children) == "table" then
+        for _, child in ipairs(children) do
+            if child ~= nil then
+                child.Parent = instance
+            end
+        end
+    end
+
+    return instance
+end
+
+function Core.Round(instance, radius)
+    if radius == nil then
+        radius = Theme.Sizes.CornerRadius
+    end
+
+    local corner = instance:FindFirstChild("UICorner")
+    if corner == nil then
+        corner = Instance.new("UICorner")
+        corner.Name = "UICorner"
+        corner.Parent = instance
+    end
+
+    corner.CornerRadius = UDim.new(0, radius)
+    return corner
+end
+
+function Core.Stroke(instance, color, thickness, transparency)
+    if color == nil then
+        color = Theme.Palette.Border
+    end
+    if thickness == nil then
+        thickness = 1
+    end
+    if transparency == nil then
+        transparency = 0
+    end
+
+    local stroke = instance:FindFirstChild("UIStroke")
+    if stroke == nil then
+        stroke = Instance.new("UIStroke")
+        stroke.Name = "UIStroke"
+        stroke.Parent = instance
+    end
+
+    stroke.Color = color
+    stroke.Thickness = thickness
+    stroke.Transparency = transparency
+    return stroke
+end
+
+function Core.Padding(instance, sides)
+    local padding = instance:FindFirstChild("UIPadding")
+    if padding == nil then
+        padding = Instance.new("UIPadding")
+        padding.Name = "UIPadding"
+        padding.Parent = instance
+    end
+
+    local top = 0
+    local bottom = 0
+    local left = 0
+    local right = 0
+
+    if type(sides) == "table" then
+        local all = sides.All
+        if all ~= nil then
+            top = all
+            bottom = all
+            left = all
+            right = all
+        end
+        if sides.Top ~= nil then
+            top = sides.Top
+        end
+        if sides.Bottom ~= nil then
+            bottom = sides.Bottom
+        end
+        if sides.Left ~= nil then
+            left = sides.Left
+        end
+        if sides.Right ~= nil then
+            right = sides.Right
+        end
+    end
+
+    padding.PaddingTop = UDim.new(0, top)
+    padding.PaddingBottom = UDim.new(0, bottom)
+    padding.PaddingLeft = UDim.new(0, left)
+    padding.PaddingRight = UDim.new(0, right)
+    return padding
+end
+
+function Core.Tween(instance, duration, goals, callback)
+    local tweenService = game:GetService("TweenService")
+    local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local tween = tweenService:Create(instance, info, goals)
+
+    if callback ~= nil then
+        tween.Completed:Once(function()
+            callback()
+        end)
+    end
+
+    tween:Play()
+    return tween
+end
+
+function Core.Drag(frame, dragArea, options)
+    options = options or {}
+
+    local enabled = options.Enabled
+    if enabled == nil then
+        enabled = true
+    end
+
+    local shouldClamp = options.Clamp
+    if shouldClamp == nil then
+        shouldClamp = true
+    end
+
+    dragArea = dragArea or frame
+
+    local startAbs = Vector2.new(0, 0)
+    local startInput = Vector2.new(0, 0)
+    local activeInput = nil
+    local dragKind = nil
+    local destroyed = false
+    local connections = {}
+
+    local function onInputBegan(input)
+        if destroyed or not enabled or activeInput ~= nil or input == nil then
+            return
+        end
+
+        local inputType = input.UserInputType
+        if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        startAbs = frame.AbsolutePosition
+        startInput = input.Position
+        activeInput = input
+        dragKind = inputType
+    end
+
+    local function onInputChanged(input)
+        if destroyed or not enabled or activeInput == nil or input == nil then
+            return
+        end
+
+        -- Roblox delivers MouseMovement as a different InputObject than the MouseButton1
+        -- that started the drag, so match by drag kind rather than object identity.
+        local inputType = input.UserInputType
+        local isMove = false
+        if dragKind == Enum.UserInputType.MouseButton1 then
+            isMove = (inputType == Enum.UserInputType.MouseMovement)
+        elseif dragKind == Enum.UserInputType.Touch then
+            isMove = (inputType == Enum.UserInputType.Touch and input == activeInput)
+        end
+        if not isMove then
+            return
+        end
+
+        local position = input.Position
+        local nx = startAbs.X + (position.X - startInput.X)
+        local ny = startAbs.Y + (position.Y - startInput.Y)
+
+        if shouldClamp then
+            local camera = workspace.CurrentCamera
+            local viewport = Vector2.new(1920, 1080)
+            if camera ~= nil and camera.ViewportSize ~= nil then
+                viewport = camera.ViewportSize
+            end
+
+            local absoluteSize = frame.AbsoluteSize
+            local maxX = viewport.X - absoluteSize.X
+            if maxX < 0 then
+                maxX = 0
+            end
+            local maxY = viewport.Y - absoluteSize.Y
+            if maxY < 0 then
+                maxY = 0
+            end
+
+            nx = clamp(nx, 0, maxX)
+            ny = clamp(ny, 0, maxY)
+        end
+
+        frame.Position = UDim2.fromOffset(nx, ny)
+    end
+
+    local function onInputEnded(input)
+        if destroyed or activeInput == nil or input == nil then
+            return
+        end
+
+        if input == activeInput
+            or (dragKind == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)
+            or (dragKind == Enum.UserInputType.Touch and input.UserInputType == Enum.UserInputType.Touch)
+        then
+            activeInput = nil
+            dragKind = nil
+        end
+    end
+
+    local userInputService = game:GetService("UserInputService")
+    table.insert(connections, dragArea.InputBegan:Connect(onInputBegan))
+    table.insert(connections, userInputService.InputChanged:Connect(onInputChanged))
+    table.insert(connections, userInputService.InputEnded:Connect(onInputEnded))
+
+    local controller = {}
+
+    function controller.Enable()
+        enabled = true
+    end
+
+    function controller.Disable()
+        enabled = false
+        activeInput = nil
+        dragKind = nil
+    end
+
+    function controller.Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        enabled = false
+        activeInput = nil
+        dragKind = nil
+
+        for index = 1, #connections do
+            local connection = connections[index]
+            if connection ~= nil and connection.Disconnect ~= nil then
+                connection:Disconnect()
+            end
+        end
+        connections = {}
+    end
+
+    return controller
+end
+
+function Core.HexToColor(hex)
+    if type(hex) ~= "string" then
+        return nil
+    end
+
+    local trimmed = string.match(hex, "^%s*(.-)%s*$")
+    if trimmed == nil then
+        return nil
+    end
+
+    local r, g, b = string.match(trimmed, "^#?(%x%x)(%x%x)(%x%x)$")
+    if r == nil or g == nil or b == nil then
+        return nil
+    end
+
+    return Color3.fromRGB(tonumber(r, 16), tonumber(g, 16), tonumber(b, 16))
+end
+
+function Core.ColorToHex(color)
+    local r = toChannel(color.R)
+    local g = toChannel(color.G)
+    local b = toChannel(color.B)
+    return string.format("#%02X%02X%02X", r, g, b)
+end
+
+function Core.GetPopupLayer(anchor)
+    local screenGui = findScreenGui(anchor)
+    if screenGui == nil then
+        return nil
+    end
+
+    local layer = screenGui:FindFirstChild("PDPopupLayer")
+    if layer ~= nil then
+        return layer
+    end
+
+    layer = Core.Create("Frame", {
+        Name = "PDPopupLayer",
+        Parent = screenGui,
+        Size = UDim2.fromScale(1, 1),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Active = false,
+        ZIndex = 5000,
+    })
+    return layer
+end
+
+function Core.RegisterPopup(closeFn)
+    Core.ClosePopups()
+    activePopupCloser = closeFn
+end
+
+function Core.ClosePopups()
+    local closer = activePopupCloser
+    activePopupCloser = nil
+    if closer ~= nil then
+        pcall(closer)
+    end
+end
+
+return Core
+end
+
+__modules["Controls"] = function()
+local Theme = __require("Theme")
+local Core = __require("Core")
+
+local Palette = Theme.Palette
+local Fonts = Theme.Fonts
+local Sizes = Theme.Sizes
+
+local UserInputService = game:GetService("UserInputService")
+
+local Controls = {}
+
+local ButtonStyles = {
+    Secondary = {
+        Background = Palette.Control,
+        Text = Palette.Text,
+        Stroke = Palette.Border,
+        HoverBackground = Palette.ControlHover,
+        HoverText = Palette.Text,
+        HoverStroke = Palette.Accent,
+    },
+    Primary = {
+        Background = Palette.Accent,
+        Text = Palette.AccentText,
+        Stroke = Palette.Accent,
+        HoverBackground = Palette.AccentHover,
+        HoverText = Palette.AccentText,
+        HoverStroke = Palette.Accent,
+    },
+    Danger = {
+        Background = Palette.Control,
+        Text = Palette.Danger,
+        Stroke = Palette.Border,
+        HoverBackground = Palette.DangerDim,
+        HoverText = Palette.Text,
+        HoverStroke = Palette.Danger,
+    },
+}
+
+local function resolveOptions(options)
+    if type(options) == "table" then
+        return options
+    end
+    return {}
+end
+
+local function resolveButtonStyle(style)
+    if type(style) == "string" then
+        local resolved = ButtonStyles[style]
+        if resolved ~= nil then
+            return resolved
+        end
+    end
+    return ButtonStyles.Secondary
+end
+
+local function mapAlign(align)
+    if align == "Center" then
+        return Enum.TextXAlignment.Center
+    elseif align == "Right" then
+        return Enum.TextXAlignment.Right
+    end
+    return Enum.TextXAlignment.Left
+end
+
+local function createRow(parent, name, height)
+    return Core.Create("Frame", {
+        Name = name,
+        Parent = parent,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, height),
+    })
+end
+
+local function createRowLabel(row, text, widthOffset)
+    return Core.Create("TextLabel", {
+        Name = "Label",
+        Parent = row,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, widthOffset, 1, 0),
+        Position = UDim2.fromOffset(0, 0),
+        Text = text,
+        Font = Fonts.Label,
+        TextSize = 13,
+        TextColor3 = Palette.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+end
+
+function Controls.Label(parent, options)
+    options = resolveOptions(options)
+
+    local text = options.Text
+    if text == nil then
+        text = ""
+    end
+    text = tostring(text)
+
+    local height = tonumber(options.Height) or Sizes.LabelHeight
+    local color = options.Color or Palette.TextDim
+
+    local label = Core.Create("TextLabel", {
+        Name = options.Name or "Label",
+        Parent = parent,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, height),
+        Text = text,
+        TextWrapped = true,
+        Font = Fonts.Body,
+        TextSize = 12,
+        TextColor3 = color,
+        TextXAlignment = mapAlign(options.Align),
+        TextYAlignment = Enum.TextYAlignment.Center,
+    })
+
+    local destroyed = false
+
+    local handle = {
+        Row = label,
+        Flag = options.Flag,
+    }
+
+    function handle:SetText(value)
+        if destroyed then
+            return
+        end
+        label.Text = tostring(value or "")
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        label:Destroy()
+    end
+
+    return handle
+end
+
+function Controls.Button(parent, options)
+    options = resolveOptions(options)
+
+    local text = options.Text
+    if text == nil then
+        text = "Button"
+    end
+    text = tostring(text)
+
+    local height = tonumber(options.Height) or Sizes.RowHeight
+    local style = resolveButtonStyle(options.Style)
+    local callback = options.Callback
+
+    local button = Core.Create("TextButton", {
+        Name = options.Name or "Button",
+        Parent = parent,
+        Size = UDim2.new(1, 0, 0, height),
+        BackgroundColor3 = style.Background,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        Text = text,
+        Font = Fonts.Header,
+        TextSize = 12,
+        TextColor3 = style.Text,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    Core.Round(button, 3)
+    local stroke = Core.Stroke(button, style.Stroke, 1, 0)
+
+    local hovered = false
+    local destroyed = false
+    local connections = {}
+
+    local function applyColors()
+        if hovered then
+            button.BackgroundColor3 = style.HoverBackground
+            button.TextColor3 = style.HoverText
+            stroke.Color = style.HoverStroke
+        else
+            button.BackgroundColor3 = style.Background
+            button.TextColor3 = style.Text
+            stroke.Color = style.Stroke
+        end
+    end
+
+    connections[#connections + 1] = button.MouseEnter:Connect(function()
+        hovered = true
+        applyColors()
+    end)
+
+    connections[#connections + 1] = button.MouseLeave:Connect(function()
+        hovered = false
+        applyColors()
+    end)
+
+    connections[#connections + 1] = button.Activated:Connect(function()
+        if destroyed then
+            return
+        end
+        if callback then
+            callback()
+        end
+    end)
+
+    local handle = {
+        Row = button,
+        Button = button,
+        Flag = options.Flag,
+    }
+
+    function handle:SetText(value)
+        if destroyed then
+            return
+        end
+        button.Text = tostring(value or "")
+    end
+
+    function handle:SetStyle(value)
+        if destroyed then
+            return
+        end
+        style = resolveButtonStyle(value)
+        applyColors()
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        for index = 1, #connections do
+            connections[index]:Disconnect()
+        end
+        connections = {}
+        button:Destroy()
+    end
+
+    return handle
+end
+
+function Controls.Checkbox(parent, options)
+    options = resolveOptions(options)
+
+    local name = options.Name
+    if name == nil then
+        name = "Toggle"
+    end
+    name = tostring(name)
+
+    local value = options.Default and true or false
+    local callback = options.Callback
+
+    local row = createRow(parent, name, Sizes.RowHeight)
+    createRowLabel(row, name, -28)
+
+    local box = Core.Create("TextButton", {
+        Name = "Box",
+        Parent = row,
+        Size = UDim2.fromOffset(18, 18),
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        BackgroundColor3 = value and Palette.Accent or Palette.Control,
+        AutoButtonColor = false,
+        BorderSizePixel = 0,
+        Text = "",
+    })
+    Core.Round(box, 2)
+    local stroke = Core.Stroke(box, value and Palette.Accent or Palette.Border, 1, 0)
+
+    local check = Core.Create("TextLabel", {
+        Name = "Check",
+        Parent = box,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
+        Text = "✓",
+        Font = Fonts.Header,
+        TextSize = 13,
+        TextColor3 = Palette.AccentText,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        Visible = value,
+    })
+
+    local hovered = false
+    local destroyed = false
+    local backgroundTween = nil
+    local strokeTween = nil
+    local connections = {}
+
+    local handle = {
+        Row = row,
+        Value = value,
+        Flag = options.Flag,
+    }
+
+    local function updateVisuals()
+        check.Visible = value
+
+        local background = value and Palette.Accent or Palette.Control
+        local strokeColor = value and Palette.Accent or Palette.Border
+        if not value and hovered then
+            strokeColor = Palette.BorderLight
+        end
+
+        if backgroundTween ~= nil then
+            backgroundTween:Cancel()
+        end
+        if strokeTween ~= nil then
+            strokeTween:Cancel()
+        end
+
+        backgroundTween = Core.Tween(box, 0.12, { BackgroundColor3 = background })
+        strokeTween = Core.Tween(stroke, 0.12, { Color = strokeColor })
+    end
+
+    local function setState(newValue)
+        value = newValue and true or false
+        handle.Value = value
+        updateVisuals()
+    end
+
+    connections[#connections + 1] = box.MouseEnter:Connect(function()
+        hovered = true
+        if not value then
+            if strokeTween ~= nil then
+                strokeTween:Cancel()
+            end
+            stroke.Color = Palette.BorderLight
+        end
+    end)
+
+    connections[#connections + 1] = box.MouseLeave:Connect(function()
+        hovered = false
+        if not value then
+            if strokeTween ~= nil then
+                strokeTween:Cancel()
+            end
+            stroke.Color = Palette.Border
+        end
+    end)
+
+    connections[#connections + 1] = box.Activated:Connect(function()
+        if destroyed then
+            return
+        end
+        setState(not value)
+        if callback then
+            callback(value)
+        end
+    end)
+
+    function handle:Set(newValue, silent)
+        if destroyed then
+            return
+        end
+        setState(newValue)
+        if not silent and callback then
+            callback(value)
+        end
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        if backgroundTween ~= nil then
+            backgroundTween:Cancel()
+        end
+        if strokeTween ~= nil then
+            strokeTween:Cancel()
+        end
+        for index = 1, #connections do
+            connections[index]:Disconnect()
+        end
+        connections = {}
+        row:Destroy()
+    end
+
+    return handle
+end
+
+function Controls.Slider(parent, options)
+    options = resolveOptions(options)
+
+    local name = options.Name
+    if name == nil then
+        name = "Slider"
+    end
+    name = tostring(name)
+
+    local minValue = tonumber(options.Min)
+    if minValue == nil or minValue ~= minValue then
+        minValue = 0
+    end
+
+    local maxValue = tonumber(options.Max)
+    if maxValue == nil or maxValue ~= maxValue then
+        maxValue = 100
+    end
+
+    local step = tonumber(options.Step)
+    if step == nil or step ~= step then
+        step = 1
+    end
+
+    if maxValue <= minValue then
+        maxValue = minValue + 1
+    end
+
+    if step <= 0 then
+        step = 1
+    end
+
+    local suffix = options.Suffix
+    if suffix == nil then
+        suffix = ""
+    end
+    suffix = tostring(suffix)
+
+    local format = options.Format
+    local callback = options.Callback
+
+    local row = createRow(parent, name, Sizes.SliderHeight)
+
+    Core.Create("TextLabel", {
+        Name = "Label",
+        Parent = row,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, -84, 0, 20),
+        Position = UDim2.fromOffset(0, 0),
+        Text = name,
+        Font = Fonts.Label,
+        TextSize = 13,
+        TextColor3 = Palette.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local readout = Core.Create("TextLabel", {
+        Name = "Value",
+        Parent = row,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, 0, 0, 0),
+        Size = UDim2.new(0, 80, 0, 20),
+        Text = "",
+        Font = Fonts.Mono,
+        TextSize = 12,
+        TextColor3 = Palette.Accent,
+        TextXAlignment = Enum.TextXAlignment.Right,
+    })
+
+    local track = Core.Create("Frame", {
+        Name = "Track",
+        Parent = row,
+        BackgroundColor3 = Palette.Track,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 4),
+        AnchorPoint = Vector2.new(0, 1),
+        Position = UDim2.new(0, 0, 1, -8),
+    })
+    Core.Round(track, 2)
+
+    local fill = Core.Create("Frame", {
+        Name = "Fill",
+        Parent = track,
+        BackgroundColor3 = Palette.Accent,
+        BorderSizePixel = 0,
+        Size = UDim2.new(0, 0, 1, 0),
+        ZIndex = 1,
+    })
+    Core.Round(fill, 2)
+
+    local knob = Core.Create("Frame", {
+        Name = "Knob",
+        Parent = track,
+        BackgroundColor3 = Palette.Text,
+        BorderSizePixel = 0,
+        Size = UDim2.fromOffset(10, 10),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        ZIndex = 2,
+    })
+    Core.Round(knob, 5)
+    Core.Stroke(knob, Palette.Accent, 1, 0)
+
+    local hit = Core.Create("TextButton", {
+        Name = "Hit",
+        Parent = row,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 24),
+        AnchorPoint = Vector2.new(0, 1),
+        Position = UDim2.new(0, 0, 1, 0),
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 3,
+    })
+
+    local function quantize(input)
+        local numeric = tonumber(input)
+        if numeric == nil or numeric ~= numeric then
+            return nil
+        end
+        if numeric < minValue then
+            numeric = minValue
+        elseif numeric > maxValue then
+            numeric = maxValue
+        end
+        local steps = math.floor((numeric - minValue) / step + 0.5)
+        local result = minValue + steps * step
+        if result < minValue then
+            result = minValue
+        elseif result > maxValue then
+            result = maxValue
+        end
+        return result
+    end
+
+    local initial = options.Default
+    if initial == nil then
+        initial = minValue
+    end
+    local value = quantize(initial)
+    if value == nil then
+        value = minValue
+    end
+
+    local destroyed = false
+    local dragging = false
+    local activeInput = nil
+    local connections = {}
+
+    local handle = {
+        Row = row,
+        Value = value,
+        Flag = options.Flag,
+    }
+
+    local function formatValue(input)
+        if type(format) == "function" then
+            return tostring(format(input))
+        end
+        if step >= 1 and step % 1 == 0 then
+            return string.format("%d", math.floor(input + 0.5))
+        end
+        local decimals = math.ceil(-math.log(step) / math.log(10))
+        if decimals < 0 then
+            decimals = 0
+        elseif decimals > 4 then
+            decimals = 4
+        end
+        return string.format("%." .. decimals .. "f", input)
+    end
+
+    local function updateVisuals()
+        local fraction = 0
+        if maxValue > minValue then
+            fraction = (value - minValue) / (maxValue - minValue)
+        end
+        if fraction < 0 then
+            fraction = 0
+        elseif fraction > 1 then
+            fraction = 1
+        end
+        fill.Size = UDim2.new(fraction, 0, 1, 0)
+        knob.Position = UDim2.new(fraction, 0, 0.5, 0)
+        readout.Text = formatValue(value) .. suffix
+    end
+
+    local function setValue(newValue, silent, onlyIfChanged)
+        if destroyed then
+            return
+        end
+        local quantized = quantize(newValue)
+        if quantized == nil then
+            return
+        end
+        local changed = quantized ~= value
+        value = quantized
+        handle.Value = value
+        updateVisuals()
+        if not silent and callback and (changed or not onlyIfChanged) then
+            callback(value)
+        end
+    end
+
+    local function applyFromScreenX(screenX)
+        local trackX = track.AbsolutePosition.X
+        local trackWidth = track.AbsoluteSize.X
+        if trackWidth <= 0 then
+            trackWidth = 1
+        end
+        local fraction = (screenX - trackX) / trackWidth
+        if fraction < 0 then
+            fraction = 0
+        elseif fraction > 1 then
+            fraction = 1
+        end
+        setValue(minValue + (maxValue - minValue) * fraction, false, true)
+    end
+
+    connections[#connections + 1] = hit.InputBegan:Connect(function(input)
+        if destroyed then
+            return
+        end
+        local inputType = input.UserInputType
+        if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
+            dragging = true
+            activeInput = input
+            applyFromScreenX(input.Position.X)
+        end
+    end)
+
+    connections[#connections + 1] = UserInputService.InputChanged:Connect(function(input)
+        if destroyed or not dragging or activeInput == nil then
+            return
+        end
+        local inputType = input.UserInputType
+        if input == activeInput then
+            if inputType == Enum.UserInputType.MouseMovement or inputType == Enum.UserInputType.Touch then
+                applyFromScreenX(input.Position.X)
+            end
+        elseif activeInput.UserInputType == Enum.UserInputType.MouseButton1 and inputType == Enum.UserInputType.MouseMovement then
+            applyFromScreenX(input.Position.X)
+        end
+    end)
+
+    connections[#connections + 1] = UserInputService.InputEnded:Connect(function(input)
+        if activeInput == nil then
+            return
+        end
+        local activeType = activeInput.UserInputType
+        if input == activeInput
+            or (activeType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)
+            or (activeType == Enum.UserInputType.Touch and input.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            activeInput = nil
+        end
+    end)
+
+    function handle:Set(newValue, silent)
+        setValue(newValue, silent, false)
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:SetSuffix(newSuffix)
+        suffix = tostring(newSuffix or "")
+        if not destroyed then
+            updateVisuals()
+        end
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        dragging = false
+        activeInput = nil
+        for index = 1, #connections do
+            connections[index]:Disconnect()
+        end
+        connections = {}
+        row:Destroy()
+    end
+
+    updateVisuals()
+
+    return handle
+end
+
+function Controls.Textbox(parent, options)
+    options = resolveOptions(options)
+
+    local name = options.Name
+    if name == nil then
+        name = "Textbox"
+    end
+    name = tostring(name)
+
+    local width = tonumber(options.Width) or 170
+
+    local placeholder = options.Placeholder
+    if placeholder == nil then
+        placeholder = "Enter text..."
+    end
+    placeholder = tostring(placeholder)
+
+    local value = options.Default
+    if value == nil then
+        value = ""
+    end
+    value = tostring(value)
+
+    local callback = options.Callback
+
+    local row = createRow(parent, name, Sizes.RowHeight)
+    createRowLabel(row, name, -(width + 10))
+
+    local box = Core.Create("TextBox", {
+        Name = "Input",
+        Parent = row,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.new(0, width, 0, 22),
+        BackgroundColor3 = Palette.Control,
+        BorderSizePixel = 0,
+        Font = Fonts.Body,
+        TextSize = 12,
+        TextColor3 = Palette.Text,
+        PlaceholderColor3 = Palette.TextMuted,
+        PlaceholderText = placeholder,
+        Text = value,
+        ClearTextOnFocus = false,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    })
+    Core.Round(box, 2)
+    local stroke = Core.Stroke(box, Palette.Border, 1, 0)
+    Core.Padding(box, { Left = 6, Right = 6 })
+
+    local destroyed = false
+    local connections = {}
+
+    local handle = {
+        Row = row,
+        Value = value,
+        Flag = options.Flag,
+    }
+
+    local function commit()
+        value = box.Text
+        handle.Value = value
+    end
+
+    connections[#connections + 1] = box.Focused:Connect(function()
+        if destroyed then
+            return
+        end
+        stroke.Color = Palette.Accent
+    end)
+
+    connections[#connections + 1] = box.FocusLost:Connect(function()
+        if destroyed then
+            return
+        end
+        stroke.Color = Palette.Border
+        commit()
+        if callback then
+            callback(value)
+        end
+    end)
+
+    function handle:Set(text, silent)
+        if destroyed then
+            return
+        end
+        box.Text = tostring(text or "")
+        commit()
+        if not silent and callback then
+            callback(value)
+        end
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        for index = 1, #connections do
+            connections[index]:Disconnect()
+        end
+        connections = {}
+        row:Destroy()
+    end
+
+    return handle
+end
+
+return Controls
+end
+
+__modules["Widgets"] = function()
+-- Project Delta UI / src/Widgets.lua
+-- Dropdown, Keybind and ColorPicker widgets.
+
+local Theme = __require("Theme")
+local Core = __require("Core")
+
+local UserInputService = game:GetService("UserInputService")
+
+local Palette = Theme.Palette
+local Fonts = Theme.Fonts
+
+local Widgets = {}
+
+-- Module-local cancel hook: only one keybind may listen for a key at a time.
+local activeKeybindCancel = nil
+
+local function getViewport()
+    local camera = workspace.CurrentCamera
+    if camera then
+        return camera.ViewportSize
+    end
+    return Vector2.new(1920, 1080)
+end
+
+local function createRow(parent, name)
+    return Core.Create("Frame", {
+        Name = name,
+        Parent = parent,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 28),
+    })
+end
+
+local function createRowLabel(row, text, rightWidth)
+    return Core.Create("TextLabel", {
+        Name = "Label",
+        Parent = row,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, -rightWidth, 1, 0),
+        Font = Fonts.Label,
+        Text = text,
+        TextSize = 13,
+        TextColor3 = Palette.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+end
+
+local function createCatcher(layer)
+    return Core.Create("TextButton", {
+        Name = "PDOutsideClick",
+        Parent = layer,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.fromScale(1, 1),
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 5001,
+    })
+end
+
+function Widgets.Dropdown(parent, options)
+    local opts = options or {}
+    local width = opts.Width or 160
+    local callback = opts.Callback
+
+    local optionList = {}
+    if type(opts.Options) == "table" then
+        local source = opts.Options
+        local count = #source
+        for i = 1, count do
+            local entry = source[i]
+            if entry ~= nil then
+                optionList[#optionList + 1] = tostring(entry)
+            end
+        end
+    end
+
+    local row = createRow(parent, opts.Name or "Dropdown")
+    createRowLabel(row, opts.Name or "Dropdown", width + 10)
+
+    local box = Core.Create("TextButton", {
+        Name = "Box",
+        Parent = row,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.new(0, width, 0, 22),
+        BackgroundColor3 = Palette.Control,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+    })
+    Core.Round(box, 2)
+    local boxStroke = Core.Stroke(box, Palette.Border, 1, 0)
+
+    local selectedLabel = Core.Create("TextLabel", {
+        Name = "Selected",
+        Parent = box,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(8, 0),
+        Size = UDim2.new(1, -22, 1, 0),
+        Font = Fonts.Body,
+        Text = "",
+        TextSize = 12,
+        TextColor3 = Palette.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    Core.Create("TextLabel", {
+        Name = "Chevron",
+        Parent = box,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -6, 0.5, 0),
+        Size = UDim2.fromOffset(14, 14),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Font = Fonts.Body,
+        Text = "▾",
+        TextSize = 11,
+        TextColor3 = Palette.TextDim,
+        TextXAlignment = Enum.TextXAlignment.Center,
+    })
+
+    local handle = {}
+    handle.Row = row
+    handle.Flag = opts.Flag
+
+    local value = nil
+    local open = false
+    local destroyed = false
+    local catcher = nil
+    local panel = nil
+
+    local function findOption(candidate)
+        if candidate == nil then
+            return nil
+        end
+        local count = #optionList
+        for i = 1, count do
+            if optionList[i] == candidate then
+                return i
+            end
+        end
+        return nil
+    end
+
+    local function paintBox()
+        if value ~= nil then
+            selectedLabel.Text = value
+        else
+            selectedLabel.Text = "—"
+        end
+    end
+
+    if opts.Default ~= nil then
+        local index = findOption(opts.Default)
+        if index then
+            value = optionList[index]
+        end
+    end
+    if value == nil then
+        value = optionList[1]
+    end
+    handle.Value = value
+    paintBox()
+
+    local function closePopup()
+        if not open then
+            return
+        end
+        open = false
+        if catcher then
+            catcher:Destroy()
+            catcher = nil
+        end
+        if panel then
+            panel:Destroy()
+            panel = nil
+        end
+        if box.Parent then
+            boxStroke.Color = Palette.Border
+        end
+    end
+
+    local function buildMenu(layer)
+        local menuWidth = width
+        if menuWidth < 160 then
+            menuWidth = 160
+        end
+        local visibleRows = #optionList
+        if visibleRows > 7 then
+            visibleRows = 7
+        end
+        if visibleRows < 1 then
+            visibleRows = 1
+        end
+        local menuHeight = visibleRows * 24 + 4
+
+        panel = Core.Create("Frame", {
+            Name = "PDDropdown",
+            Parent = layer,
+            BackgroundColor3 = Palette.TitleBar,
+            BorderSizePixel = 0,
+            Active = true,
+            ClipsDescendants = true,
+            Size = UDim2.fromOffset(menuWidth, menuHeight),
+            ZIndex = 5002,
+        })
+        Core.Round(panel, 3)
+        Core.Stroke(panel, Palette.Border, 1, 0)
+
+        local scroller = Core.Create("ScrollingFrame", {
+            Name = "Items",
+            Parent = panel,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(0, 2),
+            Size = UDim2.new(1, 0, 1, -4),
+            ScrollBarThickness = 2,
+            ScrollBarImageColor3 = Palette.BorderLight,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ScrollingEnabled = true,
+            ZIndex = 5002,
+        })
+        Core.Create("UIListLayout", {
+            Name = "Layout",
+            Parent = scroller,
+            FillDirection = Enum.FillDirection.Vertical,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 0),
+        })
+
+        local count = #optionList
+        for i = 1, count do
+            local option = optionList[i]
+            local item = Core.Create("TextButton", {
+                Name = "Option" .. tostring(i),
+                Parent = scroller,
+                BackgroundColor3 = Palette.Control,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 24),
+                AutoButtonColor = false,
+                Font = Fonts.Body,
+                Text = option,
+                TextSize = 12,
+                TextColor3 = Palette.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                LayoutOrder = i,
+                ZIndex = 5002,
+            })
+            Core.Padding(item, { Left = 8, Right = 8 })
+
+            if option == value then
+                item.BackgroundTransparency = 0
+                item.TextColor3 = Palette.Accent
+            end
+
+            item.MouseEnter:Connect(function()
+                if destroyed then
+                    return
+                end
+                if option ~= value then
+                    item.BackgroundColor3 = Palette.ControlHover
+                    item.BackgroundTransparency = 0
+                    item.TextColor3 = Palette.Text
+                end
+            end)
+
+            item.MouseLeave:Connect(function()
+                if destroyed then
+                    return
+                end
+                if option ~= value then
+                    item.BackgroundTransparency = 1
+                    item.TextColor3 = Palette.Text
+                else
+                    item.BackgroundColor3 = Palette.Control
+                    item.BackgroundTransparency = 0
+                    item.TextColor3 = Palette.Accent
+                end
+            end)
+
+            item.Activated:Connect(function()
+                if destroyed then
+                    return
+                end
+                value = option
+                handle.Value = value
+                paintBox()
+                closePopup()
+                if callback then
+                    callback(value)
+                end
+            end)
+        end
+
+        local viewport = getViewport()
+        local layerPos = layer.AbsolutePosition
+        local boxAbs = box.AbsolutePosition
+        local boxSize = box.AbsoluteSize
+        local x = boxAbs.X - layerPos.X
+        local y = boxAbs.Y - layerPos.Y + boxSize.Y + 4
+        if y + menuHeight > viewport.Y - 8 - layerPos.Y then
+            y = boxAbs.Y - layerPos.Y - menuHeight - 4
+        end
+        x = math.clamp(x, 4, math.max(4, viewport.X - menuWidth - 4))
+        panel.Position = UDim2.fromOffset(x, y)
+    end
+
+    local function openPopup()
+        if destroyed or open then
+            return
+        end
+        local layer = Core.GetPopupLayer(parent)
+        if not layer then
+            return
+        end
+        Core.RegisterPopup(closePopup)
+        open = true
+        catcher = createCatcher(layer)
+        catcher.Activated:Connect(closePopup)
+        buildMenu(layer)
+        if box.Parent then
+            boxStroke.Color = Palette.Accent
+        end
+    end
+
+    box.Activated:Connect(function()
+        if destroyed then
+            return
+        end
+        if open then
+            closePopup()
+        else
+            openPopup()
+        end
+    end)
+
+    box.MouseEnter:Connect(function()
+        if not open and not destroyed then
+            boxStroke.Color = Palette.BorderLight
+        end
+    end)
+
+    box.MouseLeave:Connect(function()
+        if not open and not destroyed then
+            boxStroke.Color = Palette.Border
+        end
+    end)
+
+    function handle:Set(newValue, silent)
+        if destroyed then
+            return
+        end
+        local index = findOption(newValue)
+        if not index then
+            return
+        end
+        local nextValue = optionList[index]
+        local changed = nextValue ~= value
+        value = nextValue
+        handle.Value = value
+        paintBox()
+        if changed and not silent and callback then
+            callback(value)
+        end
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetOptions(list)
+        if destroyed then
+            return
+        end
+        if open then
+            closePopup()
+        end
+        local nextList = {}
+        if type(list) == "table" then
+            local count = #list
+            for i = 1, count do
+                local entry = list[i]
+                if entry ~= nil then
+                    nextList[#nextList + 1] = tostring(entry)
+                end
+            end
+        end
+        optionList = nextList
+        if value == nil or findOption(value) == nil then
+            value = optionList[1]
+        end
+        handle.Value = value
+        paintBox()
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        closePopup()
+        row:Destroy()
+    end
+
+    return handle
+end
+
+function Widgets.Keybind(parent, options)
+    local opts = options or {}
+    local width = opts.Width or 108
+    local callback = opts.Callback
+
+    local value = nil
+    if typeof(opts.Default) == "EnumItem" then
+        value = opts.Default
+    end
+
+    local row = createRow(parent, opts.Name or "Keybind")
+    createRowLabel(row, opts.Name or "Keybind", width + 34)
+
+    local chip = Core.Create("TextButton", {
+        Name = "Chip",
+        Parent = row,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -22, 0.5, 0),
+        Size = UDim2.new(0, width, 0, 22),
+        BackgroundColor3 = Palette.Control,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Font = Fonts.Mono,
+        Text = "NONE",
+        TextSize = 11,
+        TextColor3 = Palette.Text,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    Core.Round(chip, 2)
+    local chipStroke = Core.Stroke(chip, Palette.Border, 1, 0)
+
+    local clearButton = Core.Create("TextButton", {
+        Name = "Clear",
+        Parent = row,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.new(0, 18, 0, 22),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Font = Fonts.Body,
+        Text = "×",
+        TextSize = 14,
+        TextColor3 = Palette.TextMuted,
+    })
+
+    local handle = {}
+    handle.Row = row
+    handle.Value = value
+    handle.Flag = opts.Flag
+
+    local listening = false
+    local connection = nil
+    local destroyed = false
+
+    local function paint()
+        if destroyed then
+            return
+        end
+        if listening then
+            chip.Text = "PRESS A KEY..."
+            chip.TextSize = 10
+            chip.TextColor3 = Palette.Accent
+            chipStroke.Color = Palette.Accent
+            clearButton.Visible = false
+        else
+            if value ~= nil then
+                chip.Text = string.upper(value.Name)
+                chip.TextColor3 = Palette.Text
+            else
+                chip.Text = "NONE"
+                chip.TextColor3 = Palette.TextMuted
+            end
+            chip.TextSize = 11
+            chipStroke.Color = Palette.Border
+            clearButton.Visible = value ~= nil
+        end
+    end
+
+    local function stopListening()
+        if not listening then
+            return
+        end
+        listening = false
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+        if activeKeybindCancel == stopListening then
+            activeKeybindCancel = nil
+        end
+        paint()
+    end
+
+    local function startListening()
+        if destroyed or listening then
+            return
+        end
+        if activeKeybindCancel then
+            local cancel = activeKeybindCancel
+            activeKeybindCancel = nil
+            cancel()
+        end
+        listening = true
+        activeKeybindCancel = stopListening
+        connection = UserInputService.InputBegan:Connect(function(input)
+            if destroyed or not listening then
+                return
+            end
+            if input.UserInputType ~= Enum.UserInputType.Keyboard then
+                return
+            end
+            if input.KeyCode == Enum.KeyCode.Escape then
+                stopListening()
+                return
+            end
+            local keyCode = input.KeyCode
+            stopListening()
+            value = keyCode
+            handle.Value = value
+            paint()
+            if callback then
+                callback(value)
+            end
+        end)
+        paint()
+    end
+
+    chip.Activated:Connect(function()
+        if destroyed then
+            return
+        end
+        if listening then
+            stopListening()
+        else
+            startListening()
+        end
+    end)
+
+    chip.MouseEnter:Connect(function()
+        if not listening and not destroyed then
+            chipStroke.Color = Palette.BorderLight
+        end
+    end)
+
+    chip.MouseLeave:Connect(function()
+        if not listening and not destroyed then
+            chipStroke.Color = Palette.Border
+        end
+    end)
+
+    clearButton.MouseEnter:Connect(function()
+        if not destroyed then
+            clearButton.TextColor3 = Palette.Danger
+        end
+    end)
+
+    clearButton.MouseLeave:Connect(function()
+        if not destroyed then
+            clearButton.TextColor3 = Palette.TextMuted
+        end
+    end)
+
+    clearButton.Activated:Connect(function()
+        if destroyed or listening then
+            return
+        end
+        value = nil
+        handle.Value = value
+        paint()
+        if callback then
+            callback(value)
+        end
+    end)
+
+    function handle:Set(keyCode, silent)
+        if destroyed then
+            return
+        end
+        stopListening()
+        if keyCode ~= nil and typeof(keyCode) ~= "EnumItem" then
+            keyCode = nil
+        end
+        value = keyCode
+        handle.Value = value
+        paint()
+        if not silent and callback then
+            callback(value)
+        end
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        stopListening()
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+        if activeKeybindCancel == stopListening then
+            activeKeybindCancel = nil
+        end
+        row:Destroy()
+    end
+
+    paint()
+    return handle
+end
+
+function Widgets.ColorPicker(parent, options)
+    local opts = options or {}
+    local callback = opts.Callback
+
+    local value = opts.Default
+    if typeof(value) ~= "Color3" then
+        value = Color3.fromRGB(255, 158, 43)
+    end
+    local h, s, v = value:ToHSV()
+
+    local row = createRow(parent, opts.Name or "Color")
+    createRowLabel(row, opts.Name or "Color", 58)
+
+    local swatch = Core.Create("TextButton", {
+        Name = "Swatch",
+        Parent = row,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.new(0, 46, 0, 20),
+        BackgroundColor3 = value,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+    })
+    Core.Round(swatch, 2)
+    local swatchStroke = Core.Stroke(swatch, Palette.Border, 1, 0)
+
+    local handle = {}
+    handle.Row = row
+    handle.Value = value
+    handle.Flag = opts.Flag
+
+    local open = false
+    local destroyed = false
+    local catcher = nil
+    local panel = nil
+    local svBase = nil
+    local svIndicator = nil
+    local hueBar = nil
+    local hueIndicator = nil
+    local preview = nil
+    local hexBox = nil
+    local hexStroke = nil
+    local activeInput = nil
+    local dragMode = nil
+
+    local function applyVisuals()
+        if destroyed then
+            return
+        end
+        swatch.BackgroundColor3 = value
+        if not open then
+            return
+        end
+        if svBase then
+            svBase.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+        end
+        if svIndicator then
+            svIndicator.Position = UDim2.new(s, 0, 1 - v, 0)
+        end
+        if hueIndicator then
+            hueIndicator.Position = UDim2.new(h, 0, 0.5, 0)
+        end
+        if preview then
+            preview.BackgroundColor3 = value
+        end
+        if hexBox then
+            hexBox.Text = Core.ColorToHex(value)
+        end
+    end
+
+    local function applySVPoint(position)
+        if not svBase then
+            return
+        end
+        local absolute = svBase.AbsolutePosition
+        local size = svBase.AbsoluteSize
+        s = math.clamp((position.X - absolute.X) / math.max(size.X, 1), 0, 1)
+        v = 1 - math.clamp((position.Y - absolute.Y) / math.max(size.Y, 1), 0, 1)
+        value = Color3.fromHSV(h, s, v)
+        handle.Value = value
+        applyVisuals()
+        if callback then
+            callback(value)
+        end
+    end
+
+    local function applyHuePoint(position)
+        if not hueBar then
+            return
+        end
+        local absolute = hueBar.AbsolutePosition
+        local size = hueBar.AbsoluteSize
+        h = math.clamp((position.X - absolute.X) / math.max(size.X, 1), 0, 1)
+        value = Color3.fromHSV(h, s, v)
+        handle.Value = value
+        applyVisuals()
+        if callback then
+            callback(value)
+        end
+    end
+
+    local function beginDrag(mode, input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+        activeInput = input
+        dragMode = mode
+        if mode == "sv" then
+            applySVPoint(input.Position)
+        else
+            applyHuePoint(input.Position)
+        end
+    end
+
+    local function closePopup()
+        if not open then
+            return
+        end
+        open = false
+        activeInput = nil
+        dragMode = nil
+        if catcher then
+            catcher:Destroy()
+            catcher = nil
+        end
+        if panel then
+            panel:Destroy()
+            panel = nil
+        end
+        svBase = nil
+        svIndicator = nil
+        hueBar = nil
+        hueIndicator = nil
+        preview = nil
+        hexBox = nil
+        hexStroke = nil
+        if swatch.Parent then
+            swatchStroke.Color = Palette.Border
+        end
+    end
+
+    local function buildPopup(layer)
+        panel = Core.Create("Frame", {
+            Name = "PDColorPicker",
+            Parent = layer,
+            BackgroundColor3 = Palette.PanelHeader,
+            BorderSizePixel = 0,
+            Active = true,
+            Size = UDim2.fromOffset(232, 198),
+            ZIndex = 5002,
+        })
+        Core.Round(panel, 4)
+        Core.Stroke(panel, Palette.Border, 1, 0)
+
+        svBase = Core.Create("Frame", {
+            Name = "SV",
+            Parent = panel,
+            BackgroundColor3 = Color3.fromHSV(h, 1, 1),
+            BorderSizePixel = 0,
+            Active = true,
+            ClipsDescendants = true,
+            Position = UDim2.fromOffset(12, 12),
+            Size = UDim2.fromOffset(208, 116),
+            ZIndex = 5002,
+        })
+        Core.Round(svBase, 2)
+
+        local saturation = Core.Create("Frame", {
+            Name = "Saturation",
+            Parent = svBase,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 1,
+        })
+        Core.Create("UIGradient", {
+            Name = "SaturationGradient",
+            Parent = saturation,
+            Rotation = 0,
+            Transparency = NumberSequence.new(0, 1),
+        })
+
+        local shade = Core.Create("Frame", {
+            Name = "Value",
+            Parent = svBase,
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 2,
+        })
+        Core.Create("UIGradient", {
+            Name = "ValueGradient",
+            Parent = shade,
+            Rotation = 90,
+            Transparency = NumberSequence.new(1, 0),
+        })
+
+        svIndicator = Core.Create("Frame", {
+            Name = "SVIndicator",
+            Parent = svBase,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(s, 0, 1 - v, 0),
+            Size = UDim2.fromOffset(10, 10),
+            ZIndex = 3,
+        })
+        Core.Create("UICorner", {
+            Name = "UICorner",
+            Parent = svIndicator,
+            CornerRadius = UDim.new(0.5, 0),
+        })
+        Core.Stroke(svIndicator, Palette.Shadow, 1.5, 0)
+
+        svBase.InputBegan:Connect(function(input)
+            beginDrag("sv", input)
+        end)
+
+        hueBar = Core.Create("Frame", {
+            Name = "Hue",
+            Parent = panel,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            Active = true,
+            Position = UDim2.fromOffset(12, 140),
+            Size = UDim2.fromOffset(208, 12),
+            ZIndex = 5002,
+        })
+        Core.Round(hueBar, 2)
+        Core.Create("UIGradient", {
+            Name = "HueGradient",
+            Parent = hueBar,
+            Rotation = 0,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+                ColorSequenceKeypoint.new(1 / 6, Color3.fromRGB(255, 255, 0)),
+                ColorSequenceKeypoint.new(2 / 6, Color3.fromRGB(0, 255, 0)),
+                ColorSequenceKeypoint.new(3 / 6, Color3.fromRGB(0, 255, 255)),
+                ColorSequenceKeypoint.new(4 / 6, Color3.fromRGB(0, 0, 255)),
+                ColorSequenceKeypoint.new(5 / 6, Color3.fromRGB(255, 0, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0)),
+            }),
+        })
+
+        hueIndicator = Core.Create("Frame", {
+            Name = "HueIndicator",
+            Parent = hueBar,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(h, 0, 0.5, 0),
+            Size = UDim2.fromOffset(4, 16),
+            ZIndex = 2,
+        })
+        Core.Stroke(hueIndicator, Palette.Shadow, 1, 0)
+
+        hueBar.InputBegan:Connect(function(input)
+            beginDrag("hue", input)
+        end)
+
+        preview = Core.Create("Frame", {
+            Name = "Preview",
+            Parent = panel,
+            BackgroundColor3 = value,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(12, 164),
+            Size = UDim2.fromOffset(40, 22),
+            ZIndex = 5002,
+        })
+        Core.Round(preview, 2)
+        Core.Stroke(preview, Palette.Border, 1, 0)
+
+        hexBox = Core.Create("TextBox", {
+            Name = "Hex",
+            Parent = panel,
+            BackgroundColor3 = Palette.Control,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(60, 164),
+            Size = UDim2.fromOffset(90, 22),
+            Font = Fonts.Mono,
+            Text = Core.ColorToHex(value),
+            TextSize = 11,
+            TextColor3 = Palette.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ClearTextOnFocus = false,
+            ZIndex = 5002,
+        })
+        Core.Round(hexBox, 2)
+        Core.Padding(hexBox, { Left = 6, Right = 6 })
+        hexStroke = Core.Stroke(hexBox, Palette.Border, 1, 0)
+
+        hexBox.Focused:Connect(function()
+            if hexStroke then
+                hexStroke.Color = Palette.Accent
+            end
+        end)
+
+        hexBox.FocusLost:Connect(function()
+            if destroyed or not open or not hexBox then
+                return
+            end
+            local parsed = Core.HexToColor(hexBox.Text)
+            if parsed then
+                value = parsed
+                h, s, v = parsed:ToHSV()
+                handle.Value = value
+                applyVisuals()
+                if callback then
+                    callback(value)
+                end
+            else
+                hexBox.Text = Core.ColorToHex(value)
+            end
+            if hexStroke then
+                hexStroke.Color = Palette.Border
+            end
+        end)
+    end
+
+    local function openPopup()
+        if destroyed or open then
+            return
+        end
+        local layer = Core.GetPopupLayer(parent)
+        if not layer then
+            return
+        end
+        Core.RegisterPopup(closePopup)
+        open = true
+        catcher = createCatcher(layer)
+        catcher.Activated:Connect(closePopup)
+        buildPopup(layer)
+
+        local viewport = getViewport()
+        local layerPos = layer.AbsolutePosition
+        local swatchAbs = swatch.AbsolutePosition
+        local swatchSize = swatch.AbsoluteSize
+        local popupWidth = 232
+        local popupHeight = 198
+        local x = swatchAbs.X + swatchSize.X - popupWidth - layerPos.X
+        local y = swatchAbs.Y - layerPos.Y + swatchSize.Y + 6
+        if y + popupHeight > viewport.Y - 8 - layerPos.Y then
+            y = swatchAbs.Y - layerPos.Y - popupHeight - 6
+        end
+        x = math.clamp(x, 4, math.max(4, viewport.X - popupWidth - 4))
+        panel.Position = UDim2.fromOffset(x, y)
+
+        applyVisuals()
+        if swatch.Parent then
+            swatchStroke.Color = Palette.Accent
+        end
+    end
+
+    swatch.Activated:Connect(function()
+        if destroyed then
+            return
+        end
+        if open then
+            closePopup()
+        else
+            openPopup()
+        end
+    end)
+
+    swatch.MouseEnter:Connect(function()
+        if not open and not destroyed then
+            swatchStroke.Color = Palette.BorderLight
+        end
+    end)
+
+    swatch.MouseLeave:Connect(function()
+        if not open and not destroyed then
+            swatchStroke.Color = Palette.Border
+        end
+    end)
+
+    local function isDragMove(input)
+        if activeInput == nil then
+            return false
+        end
+        if input == activeInput then
+            return input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
+        end
+        if activeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement then
+            return true
+        end
+        return false
+    end
+
+    local function isDragEnd(input)
+        if activeInput == nil then
+            return false
+        end
+        if input == activeInput then
+            return true
+        end
+        if activeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1 then
+            return true
+        end
+        if input.UserInputType == Enum.UserInputType.Touch then
+            return true
+        end
+        return false
+    end
+
+    local inputChangedConnection = UserInputService.InputChanged:Connect(function(input)
+        if not open then
+            return
+        end
+        if not isDragMove(input) then
+            return
+        end
+        if dragMode == "sv" then
+            applySVPoint(input.Position)
+        elseif dragMode == "hue" then
+            applyHuePoint(input.Position)
+        end
+    end)
+
+    local inputEndedConnection = UserInputService.InputEnded:Connect(function(input)
+        if activeInput == nil then
+            return
+        end
+        if isDragEnd(input) then
+            activeInput = nil
+            dragMode = nil
+        end
+    end)
+
+    function handle:Set(color, silent)
+        if destroyed then
+            return
+        end
+        if typeof(color) ~= "Color3" then
+            return
+        end
+        value = color
+        h, s, v = color:ToHSV()
+        handle.Value = value
+        applyVisuals()
+        if not silent and callback then
+            callback(value)
+        end
+    end
+
+    function handle:Get()
+        return value
+    end
+
+    function handle:SetCallback(fn)
+        callback = fn
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        closePopup()
+        if inputChangedConnection then
+            inputChangedConnection:Disconnect()
+            inputChangedConnection = nil
+        end
+        if inputEndedConnection then
+            inputEndedConnection:Disconnect()
+            inputEndedConnection = nil
+        end
+        row:Destroy()
+    end
+
+    applyVisuals()
+    return handle
+end
+
+return Widgets
+end
+
+__modules["Section"] = function()
+local Theme = __require("Theme")
+local Core = __require("Core")
+local Controls = __require("Controls")
+local Widgets = __require("Widgets")
+
+local Section = {}
+
+function Section.new(parent, optionsOrName)
+    local name = "Section"
+    if type(optionsOrName) == "string" then
+        name = optionsOrName
+    elseif type(optionsOrName) == "table" then
+        name = optionsOrName.Name or "Section"
+    end
+    name = tostring(name)
+
+    local layoutOrder = 1
+    if parent ~= nil then
+        layoutOrder = #parent:GetChildren() + 1
+    end
+
+    local frame = Core.Create("Frame", {
+        Name = "Section",
+        Parent = parent,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = Theme.Palette.Panel,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        LayoutOrder = layoutOrder,
+    })
+    Core.Round(frame, Theme.Sizes.CornerRadius)
+    Core.Stroke(frame, Theme.Palette.Border, 1, 0)
+
+    local header = Core.Create("Frame", {
+        Name = "Header",
+        Parent = frame,
+        Size = UDim2.new(1, 0, 0, Theme.Sizes.SectionHeaderHeight),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = Theme.Palette.PanelHeader,
+        BorderSizePixel = 0,
+    })
+
+    Core.Create("Frame", {
+        Name = "Accent",
+        Parent = header,
+        Size = UDim2.new(0, 3, 1, 0),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = Theme.Palette.Accent,
+        BorderSizePixel = 0,
+    })
+
+    Core.Create("TextLabel", {
+        Name = "Title",
+        Parent = header,
+        Size = UDim2.new(1, -24, 1, 0),
+        Position = UDim2.new(0, 12, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = name,
+        Font = Theme.Fonts.Header,
+        TextSize = 12,
+        TextColor3 = Theme.Palette.Accent,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    Core.Create("Frame", {
+        Name = "Divider",
+        Parent = header,
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 1, -1),
+        BackgroundColor3 = Theme.Palette.Border,
+        BorderSizePixel = 0,
+    })
+
+    local body = Core.Create("Frame", {
+        Name = "Body",
+        Parent = frame,
+        Size = UDim2.new(1, 0, 0, 0),
+        Position = UDim2.new(0, 0, 0, Theme.Sizes.SectionHeaderHeight),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+    })
+
+    Core.Create("UIListLayout", {
+        Parent = body,
+        FillDirection = Enum.FillDirection.Vertical,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+        HorizontalAlignment = Enum.HorizontalAlignment.Left,
+    })
+
+    Core.Create("UIPadding", {
+        Parent = body,
+        PaddingTop = UDim.new(0, 9),
+        PaddingBottom = UDim.new(0, 9),
+        PaddingLeft = UDim.new(0, 10),
+        PaddingRight = UDim.new(0, 10),
+    })
+
+    local destroyed = false
+
+    local handle = {
+        Name = name,
+        Frame = frame,
+        Header = header,
+        Body = body,
+    }
+
+    function handle:Checkbox(opts)
+        return Controls.Checkbox(handle.Body, opts)
+    end
+
+    handle.Toggle = handle.Checkbox
+
+    function handle:Slider(opts)
+        return Controls.Slider(handle.Body, opts)
+    end
+
+    function handle:Textbox(opts)
+        return Controls.Textbox(handle.Body, opts)
+    end
+
+    function handle:Button(opts)
+        return Controls.Button(handle.Body, opts)
+    end
+
+    function handle:Label(opts)
+        return Controls.Label(handle.Body, opts)
+    end
+
+    function handle:Dropdown(opts)
+        return Widgets.Dropdown(handle.Body, opts)
+    end
+
+    function handle:Keybind(opts)
+        return Widgets.Keybind(handle.Body, opts)
+    end
+
+    function handle:ColorPicker(opts)
+        return Widgets.ColorPicker(handle.Body, opts)
+    end
+
+    function handle:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        frame:Destroy()
+    end
+
+    return handle
+end
+
+return Section
+end
+
+__modules["Window"] = function()
+local Theme = __require("Theme")
+local Core = __require("Core")
+local Section = __require("Section")
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
+
+local Window = {}
+
+local function getViewport()
+    local camera = workspace.CurrentCamera
+    if camera then
+        return camera.ViewportSize
+    end
+    return Vector2.new(1920, 1080)
+end
+
+function Window.new(config)
+    config = config or {}
+
+    local width = config.Width or Theme.Sizes.WindowWidth
+    local height = config.Height or Theme.Sizes.WindowHeight
+    local title = tostring(config.Title or "PROJECT DELTA")
+    local subtitle = tostring(config.Subtitle or "// CONFIG")
+    local version = tostring(config.Version or Theme.Version)
+
+    local initialToggleKey
+    if config.ToggleKey == nil then
+        initialToggleKey = Enum.KeyCode.Insert
+    elseif config.ToggleKey == false then
+        initialToggleKey = nil
+    else
+        initialToggleKey = config.ToggleKey
+    end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "ProjectDeltaUI"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    pcall(function()
+        gui.DisplayOrder = 999
+    end)
+    pcall(function()
+        gui.Parent = game:GetService("CoreGui")
+    end)
+    if not gui.Parent then
+        local player = Players.LocalPlayer
+        if player then
+            gui.Parent = player:WaitForChild("PlayerGui")
+        end
+    end
+
+    local root = Core.Create("Frame", {
+        Name = "Root",
+        Parent = gui,
+        Size = UDim2.fromOffset(width, height),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        BackgroundColor3 = Theme.Palette.Base,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    })
+    Core.Round(root, Theme.Sizes.CornerRadius)
+    Core.Stroke(root, Theme.Palette.Border, 1)
+
+    local viewport = getViewport()
+    local scaleValue = math.min(1, viewport.X / (width + 48), viewport.Y / (height + 48))
+    Core.Create("UIScale", {
+        Name = "UIScale",
+        Parent = root,
+        Scale = scaleValue,
+    })
+
+    local titleBar = Core.Create("Frame", {
+        Name = "TitleBar",
+        Parent = root,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, Theme.Sizes.TitleBarHeight),
+        BackgroundColor3 = Theme.Palette.TitleBar,
+        BorderSizePixel = 0,
+        ClipsDescendants = false,
+    })
+
+    Core.Create("Frame", {
+        Name = "AccentMark",
+        Parent = titleBar,
+        Position = UDim2.fromOffset(12, 13),
+        Size = UDim2.fromOffset(8, 8),
+        BackgroundColor3 = Theme.Palette.Accent,
+        BorderSizePixel = 0,
+    })
+
+    Core.Create("TextLabel", {
+        Name = "Title",
+        Parent = titleBar,
+        Position = UDim2.fromOffset(28, 0),
+        Size = UDim2.new(0, 160, 1, 0),
+        BackgroundTransparency = 1,
+        Text = title,
+        Font = Theme.Fonts.Title,
+        TextSize = 13,
+        TextColor3 = Theme.Palette.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local subtitleWidth = math.min(170, math.max(0, width - 326))
+    Core.Create("TextLabel", {
+        Name = "Subtitle",
+        Parent = titleBar,
+        Position = UDim2.fromOffset(196, 0),
+        Size = UDim2.new(0, subtitleWidth, 1, 0),
+        BackgroundTransparency = 1,
+        Text = subtitle,
+        Font = Theme.Fonts.Mono,
+        TextSize = 11,
+        TextColor3 = Theme.Palette.TextMuted,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local keyHint = Core.Create("TextLabel", {
+        Name = "KeyHint",
+        Parent = titleBar,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -70, 0.5, 0),
+        Size = UDim2.fromOffset(60, 20),
+        BackgroundTransparency = 1,
+        Text = "",
+        Font = Theme.Fonts.Mono,
+        TextSize = 11,
+        TextColor3 = Theme.Palette.TextMuted,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local minButton = Core.Create("TextButton", {
+        Name = "Minimize",
+        Parent = titleBar,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -30, 0.5, 0),
+        Size = UDim2.fromOffset(28, 24),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "—",
+        Font = Theme.Fonts.Body,
+        TextSize = 14,
+        TextColor3 = Theme.Palette.TextDim,
+    })
+
+    local closeButton = Core.Create("TextButton", {
+        Name = "Close",
+        Parent = titleBar,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -4, 0.5, 0),
+        Size = UDim2.fromOffset(26, 24),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "×",
+        Font = Theme.Fonts.Body,
+        TextSize = 16,
+        TextColor3 = Theme.Palette.TextDim,
+    })
+    Core.Round(closeButton, 2)
+
+    local tabBar = Core.Create("Frame", {
+        Name = "TabBar",
+        Parent = root,
+        Position = UDim2.fromOffset(0, Theme.Sizes.TitleBarHeight),
+        Size = UDim2.new(1, 0, 0, Theme.Sizes.TabBarHeight),
+        BackgroundColor3 = Theme.Palette.TabBar,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    })
+    Core.Create("Frame", {
+        Name = "Divider",
+        Parent = tabBar,
+        Position = UDim2.new(0, 0, 1, -1),
+        Size = UDim2.new(1, 0, 0, 1),
+        BackgroundColor3 = Theme.Palette.Border,
+        BorderSizePixel = 0,
+    })
+
+    local contentHolder = Core.Create("Frame", {
+        Name = "ContentHolder",
+        Parent = root,
+        Position = UDim2.fromOffset(0, Theme.Sizes.TitleBarHeight + Theme.Sizes.TabBarHeight),
+        Size = UDim2.new(1, 0, 1, -(Theme.Sizes.TitleBarHeight + Theme.Sizes.TabBarHeight + Theme.Sizes.StatusBarHeight)),
+        BackgroundColor3 = Theme.Palette.Base,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    })
+
+    local statusBar = Core.Create("Frame", {
+        Name = "StatusBar",
+        Parent = root,
+        AnchorPoint = Vector2.new(0, 1),
+        Position = UDim2.new(0, 0, 1, 0),
+        Size = UDim2.new(1, 0, 0, Theme.Sizes.StatusBarHeight),
+        BackgroundColor3 = Theme.Palette.TitleBar,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    })
+    Core.Create("Frame", {
+        Name = "Divider",
+        Parent = statusBar,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 1),
+        BackgroundColor3 = Theme.Palette.Border,
+        BorderSizePixel = 0,
+    })
+    local statusDot = Core.Create("Frame", {
+        Name = "Dot",
+        Parent = statusBar,
+        Position = UDim2.fromOffset(12, 10),
+        Size = UDim2.fromOffset(5, 5),
+        BackgroundColor3 = Theme.Palette.Success,
+        BorderSizePixel = 0,
+    })
+    Core.Round(statusDot, 3)
+    Core.Create("TextLabel", {
+        Name = "Ready",
+        Parent = statusBar,
+        Position = UDim2.fromOffset(22, 0),
+        Size = UDim2.new(0, 240, 1, 0),
+        BackgroundTransparency = 1,
+        Text = string.upper(tostring(Theme.Name)) .. " // READY",
+        Font = Theme.Fonts.Mono,
+        TextSize = 10,
+        TextColor3 = Theme.Palette.TextMuted,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local statusHintWidth = math.min(300, math.max(0, width - 280))
+    local statusHint = Core.Create("TextLabel", {
+        Name = "Hint",
+        Parent = statusBar,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(statusHintWidth, 24),
+        BackgroundTransparency = 1,
+        Text = "",
+        Font = Theme.Fonts.Mono,
+        TextSize = 10,
+        TextColor3 = Theme.Palette.TextMuted,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local drag = Core.Drag(root, titleBar)
+
+    local window = {
+        Gui = gui,
+        Root = root,
+        Tabs = {},
+        ActiveTab = nil,
+        ToggleKey = initialToggleKey,
+        Visible = true,
+        Minimized = false,
+    }
+
+    local destroyed = false
+    local minimized = false
+    local tabCursorX = 6
+    local notificationContainer = nil
+    local notificationCounter = 0
+    local toggleConnection = nil
+    local typeColors = {
+        Info = Theme.Palette.Info,
+        Success = Theme.Palette.Success,
+        Warning = Theme.Palette.Warning,
+        Error = Theme.Palette.Danger,
+    }
+
+    local function refreshToggleHints()
+        local key = window.ToggleKey
+        if key then
+            keyHint.Text = string.upper(key.Name)
+            statusHint.Text = string.upper(key.Name) .. "  —  TOGGLE   •   v" .. version
+        else
+            keyHint.Text = ""
+            statusHint.Text = "UI HIDDEN KEY OFF   •   v" .. version
+        end
+    end
+
+    local function applyMinimized(value)
+        minimized = value and true or false
+        window.Minimized = minimized
+        if minimized then
+            tabBar.Visible = false
+            contentHolder.Visible = false
+            statusBar.Visible = false
+            root.Size = UDim2.fromOffset(width, Theme.Sizes.TitleBarHeight)
+            minButton.Text = "□"
+        else
+            tabBar.Visible = true
+            contentHolder.Visible = true
+            statusBar.Visible = true
+            root.Size = UDim2.fromOffset(width, height)
+            minButton.Text = "—"
+        end
+    end
+
+    local function ensureNotificationContainer()
+        if notificationContainer and notificationContainer.Parent then
+            return notificationContainer
+        end
+        if not gui or not gui.Parent then
+            return nil
+        end
+        notificationContainer = Core.Create("Frame", {
+            Name = "Notifications",
+            Parent = gui,
+            AnchorPoint = Vector2.new(1, 1),
+            Position = UDim2.new(1, -16, 1, -16),
+            Size = UDim2.new(0, 276, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 4000,
+        })
+        Core.Create("UIListLayout", {
+            Parent = notificationContainer,
+            FillDirection = Enum.FillDirection.Vertical,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 8),
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        })
+        return notificationContainer
+    end
+
+    function window:AddTab(nameOrOptions)
+        if destroyed then
+            return nil
+        end
+        local options = nameOrOptions
+        if type(options) == "string" then
+            options = { Name = options }
+        elseif type(options) ~= "table" then
+            options = {}
+        end
+        local name = tostring(options.Name or ("Tab " .. tostring(#self.Tabs + 1)))
+        local textSize = TextService:GetTextSize(name, 12, Theme.Fonts.Header, Vector2.new(1000, 1000))
+        local tabWidth = math.ceil(textSize.X) + 28
+        local button = Core.Create("TextButton", {
+            Name = "Tab_" .. name,
+            Parent = tabBar,
+            Position = UDim2.fromOffset(tabCursorX, 0),
+            Size = UDim2.new(0, tabWidth, 0, Theme.Sizes.TabBarHeight),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Text = name,
+            Font = Theme.Fonts.Header,
+            TextSize = 12,
+            TextColor3 = Theme.Palette.TextDim,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+        local underline = Core.Create("Frame", {
+            Name = "Underline",
+            Parent = button,
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 2),
+            BackgroundColor3 = Theme.Palette.Accent,
+            BorderSizePixel = 0,
+            Visible = false,
+        })
+        local content = Core.Create("ScrollingFrame", {
+            Name = "TabContent_" .. name,
+            Parent = contentHolder,
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = Theme.Palette.BorderLight,
+            ScrollBarImageTransparency = 0,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ScrollingEnabled = true,
+            Visible = false,
+        })
+        pcall(function()
+            content.ElasticBehavior = Enum.ElasticBehavior.Never
+        end)
+        Core.Create("UIListLayout", {
+            Parent = content,
+            FillDirection = Enum.FillDirection.Vertical,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 10),
+            HorizontalAlignment = Enum.HorizontalAlignment.Left,
+        })
+        Core.Padding(content, { Top = 10, Bottom = 10, Left = 10, Right = 10 })
+
+        tabCursorX = tabCursorX + tabWidth + 2
+
+        local tab = {
+            Name = name,
+            Button = button,
+            Underline = underline,
+            Content = content,
+            Window = self,
+        }
+
+        function tab:AddSection(optionsOrName)
+            return Section.new(self.Content, optionsOrName)
+        end
+
+        function tab:Select()
+            self.Window:SetActiveTab(self)
+        end
+
+        button.Activated:Connect(function()
+            window:SetActiveTab(tab)
+        end)
+        button.MouseEnter:Connect(function()
+            if window.ActiveTab ~= tab then
+                button.TextColor3 = Theme.Palette.Text
+            end
+        end)
+        button.MouseLeave:Connect(function()
+            if window.ActiveTab ~= tab then
+                button.TextColor3 = Theme.Palette.TextDim
+            end
+        end)
+
+        table.insert(self.Tabs, tab)
+        if #self.Tabs == 1 then
+            self:SetActiveTab(tab)
+        end
+        return tab
+    end
+
+    function window:SetActiveTab(tabOrName)
+        if destroyed then
+            return nil
+        end
+        local target = nil
+        if type(tabOrName) == "table" then
+            target = tabOrName
+        elseif type(tabOrName) == "string" then
+            for _, tab in ipairs(self.Tabs) do
+                if tab.Name == tabOrName then
+                    target = tab
+                    break
+                end
+            end
+        end
+        if not target then
+            return nil
+        end
+        for _, tab in ipairs(self.Tabs) do
+            local active = tab == target
+            tab.Content.Visible = active
+            tab.Underline.Visible = active
+            if active then
+                tab.Button.TextColor3 = Theme.Palette.Accent
+            else
+                tab.Button.TextColor3 = Theme.Palette.TextDim
+            end
+        end
+        self.ActiveTab = target
+        Core.ClosePopups()
+        return target
+    end
+
+    function window:Notify(options)
+        if type(options) ~= "table" then
+            options = {}
+        end
+        local container = ensureNotificationContainer()
+        if not container then
+            return { Dismiss = function() end }
+        end
+
+        local toastTitle = tostring(options.Title or "Notification")
+        local toastText = tostring(options.Text or "")
+        local duration = tonumber(options.Duration)
+        if duration == nil then
+            duration = 3
+        end
+        local toastType = options.Type
+        local color = typeColors[toastType] or Theme.Palette.Info
+
+        local existing = {}
+        for _, child in ipairs(container:GetChildren()) do
+            if child:IsA("Frame") then
+                table.insert(existing, child)
+            end
+        end
+        if #existing >= 4 then
+            table.sort(existing, function(a, b)
+                return a.LayoutOrder < b.LayoutOrder
+            end)
+            local overflow = #existing - 3
+            for i = 1, overflow do
+                existing[i]:Destroy()
+            end
+        end
+
+        notificationCounter = notificationCounter + 1
+        local toast = Core.Create("Frame", {
+            Name = "Toast",
+            Parent = container,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = Theme.Palette.TitleBar,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            LayoutOrder = notificationCounter,
+        })
+        Core.Round(toast, 3)
+        Core.Stroke(toast, Theme.Palette.Border, 1)
+        Core.Create("Frame", {
+            Name = "Accent",
+            Parent = toast,
+            Size = UDim2.new(0, 3, 1, 0),
+            BackgroundColor3 = color,
+            BorderSizePixel = 0,
+        })
+        local inner = Core.Create("Frame", {
+            Name = "Content",
+            Parent = toast,
+            Position = UDim2.fromOffset(3, 0),
+            Size = UDim2.new(1, -3, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        })
+        Core.Create("UIListLayout", {
+            Parent = inner,
+            FillDirection = Enum.FillDirection.Vertical,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 2),
+            HorizontalAlignment = Enum.HorizontalAlignment.Left,
+        })
+        Core.Padding(inner, { Top = 8, Bottom = 8, Left = 11, Right = 10 })
+        Core.Create("TextLabel", {
+            Name = "Title",
+            Parent = inner,
+            Size = UDim2.new(1, 0, 0, 15),
+            BackgroundTransparency = 1,
+            Text = toastTitle,
+            Font = Theme.Fonts.Header,
+            TextSize = 12,
+            TextColor3 = color,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            LayoutOrder = 1,
+        })
+        if toastText ~= "" then
+            Core.Create("TextLabel", {
+                Name = "Text",
+                Parent = inner,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                Text = toastText,
+                TextWrapped = true,
+                Font = Theme.Fonts.Body,
+                TextSize = 12,
+                TextColor3 = Theme.Palette.TextDim,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                LayoutOrder = 2,
+            })
+        end
+
+        local dismissed = false
+        local function dismiss()
+            if dismissed then
+                return
+            end
+            dismissed = true
+            if toast and toast.Parent then
+                toast:Destroy()
+            end
+        end
+
+        if duration > 0 then
+            task.delay(duration, function()
+                dismiss()
+            end)
+        end
+
+        return { Dismiss = dismiss }
+    end
+
+    function window:SetVisible(value)
+        if destroyed or not root then
+            return
+        end
+        local visibleNow = value and true or false
+        self.Visible = visibleNow
+        root.Visible = visibleNow
+        if not visibleNow then
+            Core.ClosePopups()
+        end
+    end
+
+    function window:Toggle()
+        if destroyed or not root then
+            return
+        end
+        self:SetVisible(not root.Visible)
+    end
+
+    function window:IsVisible()
+        if destroyed or not root then
+            return false
+        end
+        return root.Visible == true
+    end
+
+    function window:SetToggleKey(keyCodeOrFalse)
+        if keyCodeOrFalse == nil or keyCodeOrFalse == false then
+            self.ToggleKey = nil
+        else
+            self.ToggleKey = keyCodeOrFalse
+        end
+        if not destroyed then
+            refreshToggleHints()
+        end
+    end
+
+    function window:Destroy()
+        if destroyed then
+            return
+        end
+        destroyed = true
+        Core.ClosePopups()
+        if toggleConnection then
+            toggleConnection:Disconnect()
+            toggleConnection = nil
+        end
+        if drag then
+            drag.Destroy()
+            drag = nil
+        end
+        notificationContainer = nil
+        if gui then
+            gui:Destroy()
+            gui = nil
+        end
+        root = nil
+        self.Gui = nil
+        self.Root = nil
+        self.Tabs = {}
+        self.ActiveTab = nil
+        self.Visible = false
+    end
+
+    minButton.Activated:Connect(function()
+        applyMinimized(not minimized)
+    end)
+    minButton.MouseEnter:Connect(function()
+        minButton.TextColor3 = Theme.Palette.Text
+    end)
+    minButton.MouseLeave:Connect(function()
+        minButton.TextColor3 = Theme.Palette.TextDim
+    end)
+
+    closeButton.Activated:Connect(function()
+        window:SetVisible(false)
+    end)
+    closeButton.MouseEnter:Connect(function()
+        closeButton.BackgroundTransparency = 0
+        closeButton.BackgroundColor3 = Theme.Palette.DangerDim
+        closeButton.TextColor3 = Theme.Palette.Text
+    end)
+    closeButton.MouseLeave:Connect(function()
+        closeButton.BackgroundTransparency = 1
+        closeButton.TextColor3 = Theme.Palette.TextDim
+    end)
+
+    toggleConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then
+            return
+        end
+        local key = window.ToggleKey
+        if key and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == key then
+            window:Toggle()
+        end
+    end)
+
+    refreshToggleHints()
+
+    return window
+end
+
+return Window
+end
+
+__modules["Library"] = function()
+-- Project Delta UI — public entry table
+
+local Theme = __require("Theme")
+local Window = __require("Window")
+
+local Library = {
+    Name = Theme.Name,
+    Version = Theme.Version,
+    Theme = Theme,
+    Window = Window,
+}
+
+function Library.new(config)
+    return Window.new(config)
+end
+
+Library.CreateWindow = Library.new
+
+return Library
+end
+
+return __require("Library")
